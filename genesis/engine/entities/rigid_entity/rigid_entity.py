@@ -660,7 +660,17 @@ class KinematicEntity(Entity):
                                         l_info_mj[key] = None
                                         is_inertia_invalid = True
                                 break
+                # Save name-to-g_infos mapping from the custom parser's output before
+                # replacing l_infos with Mujoco's version. The two parsers may produce
+                # different link orderings; matching by name ensures visual geometries
+                # land on the correct links.
+                gs_g_infos_by_name = {
+                    l_infos[i]["name"]: links_g_infos[i] for i in range(len(l_infos))
+                }
                 l_infos = l_infos_mj
+                # Reorder links_g_infos (visual geoms from custom parser) to match
+                # Mujoco's link ordering by name.
+                links_g_infos = [gs_g_infos_by_name.get(l_info_mj["name"], []) for l_info_mj in l_infos_mj]
 
                 # Mujoco is not parsing actuators properties
                 for j_info_gs in chain.from_iterable(links_j_infos):
@@ -688,7 +698,8 @@ class KinematicEntity(Entity):
                 # Update collision geometries, ignoring fake" visual geometries returned by Mujoco, (which is using
                 # collision as visual to avoid loading mesh files), and keeping the true visual geometries provided
                 # by our custom legacy URDF parser.
-                # Note that the Kinematic tree ordering is stable between Mujoco and Genesis (Hopefully!).
+                # links_g_infos has been reordered above to match Mujoco's link ordering by
+                # name, so the zip below correctly pairs each link's visual and collision geoms.
                 for link_g_infos, link_g_infos_mj in zip(links_g_infos, links_g_infos_mj):
                     # Remove collision geometries from our legacy URDF parser
                     for i_g, g_info in tuple(enumerate(link_g_infos))[::-1]:
